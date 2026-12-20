@@ -142,6 +142,13 @@
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   animation: panel-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Let wheel events fall through empty glass; controls re-enable below */
+  pointer-events: none;
+}
+
+.display-panel__toggle,
+.display-panel__body {
+  pointer-events: auto;
 }
 
 @keyframes panel-in {
@@ -179,7 +186,7 @@
 
 .display-panel__body {
   padding: 0 12px 14px;
-  max-height: min(52vh, 420px);
+  max-height: min(36vh, 300px);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

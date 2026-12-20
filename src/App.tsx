@@ -102,6 +102,61 @@ export default function App() {
     }
   }, [loadFile])
 
+  // Forward wheel events from HUD overlays to the WebGL canvas so zoom
+  // always reaches OrbitControls (the Display panel otherwise sits on top of
+  // the model and swallows scroll-wheel zoom entirely).
+  useEffect(() => {
+    const onWheelCapture = (e: WheelEvent) => {
+      const canvas = document.querySelector(
+        '.viewport canvas',
+      ) as HTMLCanvasElement | null
+      if (!canvas) return
+
+      const target = e.target
+      if (!(target instanceof Element)) return
+      if (target === canvas || canvas.contains(target)) return
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      ) {
+        return
+      }
+
+      // Only redirect overlay/UI wheels — ignore unrelated page chrome
+      if (!target.closest('.display-panel, .info-hud, .brand-bar, .toast')) {
+        return
+      }
+
+      e.preventDefault()
+      e.stopPropagation()
+      canvas.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaX: e.deltaX,
+          deltaY: e.deltaY,
+          deltaZ: e.deltaZ,
+          deltaMode: e.deltaMode,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          ctrlKey: e.ctrlKey,
+          shiftKey: e.shiftKey,
+          altKey: e.altKey,
+          metaKey: e.metaKey,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    }
+
+    document.addEventListener('wheel', onWheelCapture, {
+      passive: false,
+      capture: true,
+    })
+    return () => {
+      document.removeEventListener('wheel', onWheelCapture, true)
+    }
+  }, [])
+
   const isDark = settings.background === 'dark-studio'
 
   return (

@@ -165,9 +165,11 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     controls.enableDamping = true
     controls.dampingFactor = 0.08
     controls.rotateSpeed = 0.85
-    controls.zoomSpeed = 0.95
+    controls.zoomSpeed = 1.1
     controls.panSpeed = 0.7
     controls.enablePan = true
+    controls.enableZoom = true
+    controls.zoomToCursor = false
     controls.touches = {
       ONE: THREE.TOUCH.ROTATE,
       TWO: THREE.TOUCH.DOLLY_PAN,
@@ -176,6 +178,18 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     controls.minDistance = 0.05
     controls.maxDistance = 500
     controls.target.set(0, 0, 0)
+
+    // Ensure wheel zoom works even if a prior pointer gesture left controls
+    // in a non-NONE state (OrbitControls ignores wheel unless state is NONE).
+    const resetControlsState = () => {
+      const c = controls as unknown as { state: number }
+      if (c.state !== -1 /* NONE */) {
+        c.state = -1
+      }
+    }
+    window.addEventListener('pointerup', resetControlsState)
+    window.addEventListener('pointercancel', resetControlsState)
+    window.addEventListener('blur', resetControlsState)
 
     const fitToModel = () => {
       const g = solid.geometry
@@ -224,12 +238,46 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       modelRadius: 1,
     }
 
+    // Debug/test bridge for wheel-zoom verification (safe no-op for users)
+    ;(window as unknown as { __stlViewer?: unknown }).__stlViewer = {
+      snapshot: () => {
+        const s = stateRef.current
+        if (!s) return null
+        const distance = s.camera.position.distanceTo(s.controls.target)
+        return {
+          distance,
+          minDistance: s.controls.minDistance,
+          maxDistance: s.controls.maxDistance,
+          enableZoom: s.controls.enableZoom,
+          enabled: s.controls.enabled,
+          state: (s.controls as unknown as { state: number }).state,
+          near: s.camera.near,
+          far: s.camera.far,
+          target: s.controls.target.toArray(),
+          position: s.camera.position.toArray(),
+          modelRadius: s.modelRadius,
+        }
+      },
+      frame: () => {
+        const s = stateRef.current
+        if (!s) return
+        const g = s.solid.geometry
+        g.computeBoundingSphere()
+        const r = g.boundingSphere?.radius ?? 1
+        s.modelRadius = r
+        frameCameraToRadius(s.camera, s.controls, r)
+      },
+    }
+
     applyRenderMode(solid, wire, settings.renderMode)
 
     return () => {
       if (stateRef.current) stateRef.current.disposed = true
       cancelAnimationFrame(animId)
       ro.disconnect()
+      window.removeEventListener('pointerup', resetControlsState)
+      window.removeEventListener('pointercancel', resetControlsState)
+      window.removeEventListener('blur', resetControlsState)
       controls.dispose()
       material.dispose()
       wireMaterial.dispose()
@@ -241,6 +289,8 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       if (renderer.domElement.parentElement === mount) {
         mount.removeChild(renderer.domElement)
       }
+      const w = window as unknown as { __stlViewer?: unknown }
+      if (w.__stlViewer) delete w.__stlViewer
       stateRef.current = null
     }
   }, [])
