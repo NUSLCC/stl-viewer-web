@@ -27,11 +27,20 @@ export default function App() {
   const geometryRef = useRef<THREE.BufferGeometry | null>(null)
 
   const replaceGeometry = useCallback((next: THREE.BufferGeometry) => {
-    if (geometryRef.current && geometryRef.current !== next) {
-      geometryRef.current.dispose()
+    const prev = geometryRef.current
+    if (prev && prev !== next) {
+      prev.dispose()
     }
     geometryRef.current = next
     setGeometry(next)
+  }, [])
+
+  // Dispose the last model on unmount
+  useEffect(() => {
+    return () => {
+      geometryRef.current?.dispose()
+      geometryRef.current = null
+    }
   }, [])
 
   const loadSample = useCallback(

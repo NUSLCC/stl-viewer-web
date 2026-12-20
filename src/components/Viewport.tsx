@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { computeCameraFit, framingDirection } from '../lib/camera'
 import {
   BACKGROUND_PRESETS,
   createMaterial,
@@ -45,24 +46,20 @@ function frameCameraToRadius(
   controls: OrbitControls,
   radius: number,
 ) {
-  const safeRadius = Math.max(radius, 1e-4)
-  const fitDist =
-    (safeRadius * 2.35) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
+  const fit = computeCameraFit(radius, camera.fov)
+  controls.minDistance = fit.minDistance
+  controls.maxDistance = fit.maxDistance
 
-  // Allow zooming well past the initial frame in both directions
-  controls.minDistance = Math.max(safeRadius * 0.02, fitDist * 0.01)
-  controls.maxDistance = Math.max(fitDist * 40, safeRadius * 80)
-
-  const dir = new THREE.Vector3(1, 0.72, 1).normalize()
-  camera.position.copy(dir.multiplyScalar(fitDist))
+  const [dx, dy, dz] = framingDirection()
+  camera.position.set(dx * fit.fitDistance, dy * fit.fitDistance, dz * fit.fitDistance)
   controls.target.set(0, 0, 0)
   controls.update()
 
-  camera.near = Math.max(fitDist / 1000, safeRadius * 0.0005, 1e-4)
-  camera.far = Math.max(controls.maxDistance * 4, fitDist * 100, safeRadius * 200)
+  camera.near = fit.near
+  camera.far = fit.far
   camera.updateProjectionMatrix()
 
-  return { fitDist, safeRadius }
+  return fit
 }
 
 function makeGrid(

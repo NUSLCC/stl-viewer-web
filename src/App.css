@@ -127,6 +127,7 @@
 }
 
 /* —— Display panel —— */
+/* Mobile default: bottom sheet centered */
 .display-panel {
   position: absolute;
   left: 50%;
@@ -141,8 +142,7 @@
   -webkit-backdrop-filter: blur(22px) saturate(1.25);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: panel-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-  /* Let wheel events fall through empty glass; controls re-enable below */
+  animation: panel-in-mobile 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   pointer-events: none;
 }
 
@@ -151,7 +151,7 @@
   pointer-events: auto;
 }
 
-@keyframes panel-in {
+@keyframes panel-in-mobile {
   from {
     opacity: 0;
     transform: translateX(-50%) translateY(16px);
@@ -159,6 +159,43 @@
   to {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes panel-in-desktop {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Desktop: dock to right so the model center stays clear for orbit/zoom */
+@media (min-width: 768px) {
+  .display-panel {
+    left: auto;
+    right: 16px;
+    top: max(48px, calc(env(safe-area-inset-top) + 40px));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: none;
+    width: min(320px, calc(100vw - 32px));
+    max-height: calc(100% - 64px);
+    display: flex;
+    flex-direction: column;
+    animation: panel-in-desktop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .display-panel__shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .brand-bar {
+    right: 16px;
   }
 }
 
@@ -455,5 +492,19 @@
   .segmented button {
     font-size: 10px;
     padding: 6px 4px;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 700px) {
+  .display-panel__toggle {
+    padding: 10px 14px;
+  }
+
+  .display-panel__section {
+    margin-bottom: 8px;
+  }
+
+  .display-panel__actions .btn {
+    min-height: 36px;
   }
 }
