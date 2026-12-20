@@ -128,6 +128,17 @@ export default function App() {
         return
       }
 
+      // If the panel's scroll region can still consume this wheel, let it scroll
+      const scrollRegion = target.closest('.display-panel__scroll')
+      if (scrollRegion instanceof HTMLElement) {
+        const { scrollTop, scrollHeight, clientHeight } = scrollRegion
+        const canScrollUp = scrollTop > 0
+        const canScrollDown = scrollTop + clientHeight < scrollHeight - 1
+        if ((e.deltaY < 0 && canScrollUp) || (e.deltaY > 0 && canScrollDown)) {
+          return
+        }
+      }
+
       e.preventDefault()
       e.stopPropagation()
       canvas.dispatchEvent(

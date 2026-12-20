@@ -147,7 +147,7 @@
 }
 
 .display-panel__toggle,
-.display-panel__body {
+.display-panel__shell {
   pointer-events: auto;
 }
 
@@ -184,20 +184,32 @@
   font-size: 12px;
 }
 
-.display-panel__body {
-  padding: 0 12px 14px;
-  max-height: min(36vh, 300px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+.display-panel__shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(58vh, 440px);
+  padding: 0 12px 12px;
 }
 
-.display-panel.is-collapsed .display-panel__body {
+.display-panel.is-collapsed .display-panel__shell {
   display: none;
 }
 
+.display-panel__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+
 .display-panel__section {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+}
+
+.display-panel__section:last-child {
+  margin-bottom: 0;
 }
 
 .display-panel__section h2 {
@@ -293,8 +305,10 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 4px;
-  padding-bottom: 2px;
+  flex: 0 0 auto;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border);
 }
 
 .btn {
@@ -429,9 +443,9 @@
     padding: 10px 12px;
   }
 
-  .display-panel__body {
-    max-height: min(48vh, 380px);
-    padding-bottom: 16px;
+  .display-panel__shell {
+    max-height: min(52vh, 420px);
+    padding-bottom: 14px;
   }
 
   .display-panel__actions .btn {

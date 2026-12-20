@@ -53,89 +53,91 @@ export function DisplayPanel({
         </span>
       </button>
 
-      <div id={panelId} className="display-panel__body" hidden={!open}>
-        <section className="display-panel__section">
-          <h2>Render</h2>
-          <div className="segmented" role="group" aria-label="Render mode">
-            {RENDER_MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={settings.renderMode === m.id ? 'is-active' : ''}
-                onClick={() => onSettingsChange({ renderMode: m.id })}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        </section>
+      <div id={panelId} className="display-panel__shell" hidden={!open}>
+        <div className="display-panel__scroll">
+          <section className="display-panel__section">
+            <h2>Render</h2>
+            <div className="segmented" role="group" aria-label="Render mode">
+              {RENDER_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={settings.renderMode === m.id ? 'is-active' : ''}
+                  onClick={() => onSettingsChange({ renderMode: m.id })}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </section>
 
-        <section className="display-panel__section">
-          <h2>Material</h2>
-          <div className="chip-row" role="group" aria-label="Material preset">
-            {(Object.keys(MATERIAL_PRESETS) as MaterialPreset[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={`chip ${settings.material === id ? 'is-active' : ''}`}
-                onClick={() => onSettingsChange({ material: id })}
-              >
-                {MATERIAL_PRESETS[id].label}
-              </button>
-            ))}
-          </div>
-        </section>
+          <section className="display-panel__section">
+            <h2>Material</h2>
+            <div className="chip-row" role="group" aria-label="Material preset">
+              {(Object.keys(MATERIAL_PRESETS) as MaterialPreset[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`chip ${settings.material === id ? 'is-active' : ''}`}
+                  onClick={() => onSettingsChange({ material: id })}
+                >
+                  {MATERIAL_PRESETS[id].label}
+                </button>
+              ))}
+            </div>
+          </section>
 
-        <section className="display-panel__section">
-          <h2>Background</h2>
-          <div className="segmented" role="group" aria-label="Background">
-            {(Object.keys(BACKGROUND_PRESETS) as BackgroundPreset[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={settings.background === id ? 'is-active' : ''}
-                onClick={() => onSettingsChange({ background: id })}
-              >
-                {BACKGROUND_PRESETS[id].label}
-              </button>
-            ))}
-          </div>
-        </section>
+          <section className="display-panel__section">
+            <h2>Background</h2>
+            <div className="segmented" role="group" aria-label="Background">
+              {(Object.keys(BACKGROUND_PRESETS) as BackgroundPreset[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={settings.background === id ? 'is-active' : ''}
+                  onClick={() => onSettingsChange({ background: id })}
+                >
+                  {BACKGROUND_PRESETS[id].label}
+                </button>
+              ))}
+            </div>
+          </section>
 
-        <section className="display-panel__section display-panel__toggles">
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={settings.showGrid}
-              onChange={(e) => onSettingsChange({ showGrid: e.target.checked })}
-            />
-            <span>Grid</span>
-          </label>
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={settings.showInfo}
-              onChange={(e) => onSettingsChange({ showInfo: e.target.checked })}
-            />
-            <span>Info</span>
-          </label>
-        </section>
+          <section className="display-panel__section display-panel__toggles">
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={settings.showGrid}
+                onChange={(e) => onSettingsChange({ showGrid: e.target.checked })}
+              />
+              <span>Grid</span>
+            </label>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={settings.showInfo}
+                onChange={(e) => onSettingsChange({ showInfo: e.target.checked })}
+              />
+              <span>Info</span>
+            </label>
+          </section>
 
-        <section className="display-panel__section">
-          <h2>Samples</h2>
-          <div className="chip-row" role="group" aria-label="Sample models">
-            {SAMPLE_OPTIONS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`chip ${activeSample === s.id ? 'is-active' : ''}`}
-                onClick={() => onSample(s.id)}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </section>
+          <section className="display-panel__section">
+            <h2>Samples</h2>
+            <div className="chip-row" role="group" aria-label="Sample models">
+              {SAMPLE_OPTIONS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`chip ${activeSample === s.id ? 'is-active' : ''}`}
+                  onClick={() => onSample(s.id)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
 
         <section className="display-panel__actions">
           <button type="button" className="btn btn--ghost" onClick={onResetCamera}>
