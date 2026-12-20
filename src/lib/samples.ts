@@ -5,6 +5,7 @@ import {
   computeBounds,
   geometryStats,
   geometryToBinaryStl,
+  normalizeForDisplay,
 } from './stl'
 
 export interface SampleModel {
@@ -127,6 +128,7 @@ function prepareSample(
   const stl = geometryToBinaryStl(geometry)
   const { triangleCount, vertexCount } = geometryStats(geometry)
   const bounds = computeBounds(geometry)
+  normalizeForDisplay(geometry)
 
   const metadata: ModelMetadata = {
     name: label,

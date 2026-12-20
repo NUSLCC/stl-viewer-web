@@ -39,6 +39,47 @@ function applyRenderMode(
   }
 }
 
+/** Fit camera + OrbitControls limits to a model radius (display units). */
+function frameCameraToRadius(
+  camera: THREE.PerspectiveCamera,
+  controls: OrbitControls,
+  radius: number,
+) {
+  const safeRadius = Math.max(radius, 1e-4)
+  const fitDist =
+    (safeRadius * 2.35) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
+
+  // Allow zooming well past the initial frame in both directions
+  controls.minDistance = Math.max(safeRadius * 0.02, fitDist * 0.01)
+  controls.maxDistance = Math.max(fitDist * 40, safeRadius * 80)
+
+  const dir = new THREE.Vector3(1, 0.72, 1).normalize()
+  camera.position.copy(dir.multiplyScalar(fitDist))
+  controls.target.set(0, 0, 0)
+  controls.update()
+
+  camera.near = Math.max(fitDist / 1000, safeRadius * 0.0005, 1e-4)
+  camera.far = Math.max(controls.maxDistance * 4, fitDist * 100, safeRadius * 200)
+  camera.updateProjectionMatrix()
+
+  return { fitDist, safeRadius }
+}
+
+function makeGrid(
+  size: number,
+  centerColor: number,
+  gridColor: number,
+  opacity: number,
+): THREE.GridHelper {
+  const grid = new THREE.GridHelper(size, 32, centerColor, gridColor)
+  const mats = Array.isArray(grid.material) ? grid.material : [grid.material]
+  mats.forEach((m) => {
+    m.transparent = true
+    m.opacity = opacity
+  })
+  return grid
+}
+
 export function Viewport({ geometry, settings, onReady }: ViewportProps) {
   const mountRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef<{
@@ -53,6 +94,7 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     wireMaterial: THREE.LineBasicMaterial
     animId: number
     disposed: boolean
+    modelRadius: number
   } | null>(null)
 
   // Init scene once
@@ -68,7 +110,7 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       45,
       mount.clientWidth / Math.max(mount.clientHeight, 1),
       0.01,
-      500,
+      2000,
     )
     camera.position.set(2.4, 1.8, 2.8)
 
@@ -84,7 +126,6 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     renderer.toneMappingExposure = 1.05
     mount.appendChild(renderer.domElement)
 
-    // Studio three-point lighting + soft ambient
     const ambient = new THREE.AmbientLight(0xffffff, 0.35)
     scene.add(ambient)
 
@@ -116,13 +157,7 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     const wire = new THREE.LineSegments(new THREE.BufferGeometry(), wireMaterial)
     scene.add(wire)
 
-    const grid = new THREE.GridHelper(8, 32, bg.gridCenter, bg.gridColor)
-    grid.position.y = 0
-    const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material]
-    gridMats.forEach((m) => {
-      m.transparent = true
-      m.opacity = 0.55
-    })
+    const grid = makeGrid(8, bg.gridCenter, bg.gridColor, 0.55)
     grid.visible = settings.showGrid
     scene.add(grid)
 
@@ -137,8 +172,9 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       ONE: THREE.TOUCH.ROTATE,
       TWO: THREE.TOUCH.DOLLY_PAN,
     }
-    controls.minDistance = 0.15
-    controls.maxDistance = 80
+    // Generous defaults; reframed per model on load
+    controls.minDistance = 0.05
+    controls.maxDistance = 500
     controls.target.set(0, 0, 0)
 
     const fitToModel = () => {
@@ -146,21 +182,11 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       g.computeBoundingSphere()
       const sphere = g.boundingSphere
       if (!sphere || sphere.radius === 0) return
-
-      const dist =
-        (sphere.radius * 2.35) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
-      const dir = new THREE.Vector3(1, 0.72, 1).normalize()
-      camera.position.copy(dir.multiplyScalar(dist))
-      controls.target.set(0, 0, 0)
-      controls.update()
-      camera.near = Math.max(dist / 200, 0.001)
-      camera.far = dist * 40
-      camera.updateProjectionMatrix()
+      if (stateRef.current) stateRef.current.modelRadius = sphere.radius
+      frameCameraToRadius(camera, controls, sphere.radius)
     }
 
-    const resetCamera = () => fitToModel()
-
-    const handle: ViewportHandle = { resetCamera, fitToModel }
+    const handle: ViewportHandle = { resetCamera: fitToModel, fitToModel }
     onReady?.(handle)
 
     let animId = 0
@@ -195,6 +221,7 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       wireMaterial,
       animId,
       disposed: false,
+      modelRadius: 1,
     }
 
     applyRenderMode(solid, wire, settings.renderMode)
@@ -206,7 +233,6 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       controls.dispose()
       material.dispose()
       wireMaterial.dispose()
-      // App owns the model BufferGeometry; only dispose the placeholder / edges
       wire.geometry.dispose()
       const gMats = Array.isArray(grid.material) ? grid.material : [grid.material]
       gMats.forEach((m) => m.dispose())
@@ -227,33 +253,42 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     const prevWire = state.wire.geometry
 
     state.solid.geometry = geometry
-    // Full triangle edges for Solid + Wire overlay (EdgesGeometry hides smooth surfaces)
     const edges = new THREE.WireframeGeometry(geometry)
     state.wire.geometry = edges
     prevWire.dispose()
 
-    // Place grid under model
     geometry.computeBoundingBox()
-    const box = geometry.boundingBox
-    if (box) {
-      state.grid.position.y = box.min.y - 0.002
-    }
-
-    // Fit camera
     geometry.computeBoundingSphere()
+    const box = geometry.boundingBox
     const sphere = geometry.boundingSphere
-    if (sphere && sphere.radius > 0) {
-      const { camera, controls } = state
-      const dist =
-        (sphere.radius * 2.35) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
-      const dir = new THREE.Vector3(1, 0.72, 1).normalize()
-      camera.position.copy(dir.multiplyScalar(dist))
-      controls.target.set(0, 0, 0)
-      controls.update()
-      camera.near = Math.max(dist / 200, 0.001)
-      camera.far = dist * 40
-      camera.updateProjectionMatrix()
-    }
+    const radius = sphere && sphere.radius > 0 ? sphere.radius : 1
+    state.modelRadius = radius
+
+    frameCameraToRadius(state.camera, state.controls, radius)
+
+    // Rebuild grid sized to the model while preserving visibility / theme colors
+    const oldGrid = state.grid
+    const visible = oldGrid.visible
+    const oldMats = Array.isArray(oldGrid.material) ? oldGrid.material : [oldGrid.material]
+    const centerColor =
+      ((oldMats[0] as THREE.LineBasicMaterial | undefined)?.color?.getHex?.() as
+        | number
+        | undefined) ?? BACKGROUND_PRESETS['dark-studio'].gridCenter
+    const gridColor =
+      ((oldMats[1] as THREE.LineBasicMaterial | undefined)?.color?.getHex?.() as
+        | number
+        | undefined) ?? BACKGROUND_PRESETS['dark-studio'].gridColor
+    const opacity = (oldMats[0] as THREE.Material).opacity ?? 0.55
+
+    state.scene.remove(oldGrid)
+    oldMats.forEach((m) => m.dispose())
+    oldGrid.geometry.dispose()
+
+    const grid = makeGrid(Math.max(radius * 8, 4), centerColor, gridColor, opacity)
+    if (box) grid.position.y = box.min.y - radius * 0.002
+    grid.visible = visible
+    state.scene.add(grid)
+    state.grid = grid
   }, [geometry])
 
   // Settings updates
@@ -261,19 +296,16 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     const state = stateRef.current
     if (!state) return
 
-    // Material preset (recreate first, then apply render mode so wireframe sticks)
     const next = createMaterial(settings.material)
     state.solid.material = next
     state.material.dispose()
     state.material = next
     applyRenderMode(state.solid, state.wire, settings.renderMode)
 
-    // Wire color adapts to background
     const isDark = settings.background === 'dark-studio'
     state.wireMaterial.color.set(isDark ? 0xd8e2f0 : 0x243044)
     state.wireMaterial.opacity = 0.22
 
-    // Background + grid colors
     const bg = BACKGROUND_PRESETS[settings.background]
     state.scene.background = new THREE.Color(bg.color)
 
@@ -283,13 +315,10 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
     const oldMats = Array.isArray(oldGrid.material) ? oldGrid.material : [oldGrid.material]
     oldMats.forEach((m) => m.dispose())
     oldGrid.geometry.dispose()
-    const grid = new THREE.GridHelper(8, 32, bg.gridCenter, bg.gridColor)
+
+    const gridSize = Math.max(state.modelRadius * 8, 4)
+    const grid = makeGrid(gridSize, bg.gridCenter, bg.gridColor, isDark ? 0.55 : 0.7)
     grid.position.y = y
-    const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material]
-    gridMats.forEach((m) => {
-      m.transparent = true
-      m.opacity = isDark ? 0.55 : 0.7
-    })
     grid.visible = settings.showGrid
     state.scene.add(grid)
     state.grid = grid
@@ -309,13 +338,8 @@ export function Viewport({ geometry, settings, onReady }: ViewportProps) {
       g.computeBoundingSphere()
       const sphere = g.boundingSphere
       if (!sphere || sphere.radius === 0) return
-      const { camera, controls } = state
-      const dist =
-        (sphere.radius * 2.35) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
-      const dir = new THREE.Vector3(1, 0.72, 1).normalize()
-      camera.position.copy(dir.multiplyScalar(dist))
-      controls.target.set(0, 0, 0)
-      controls.update()
+      state.modelRadius = sphere.radius
+      frameCameraToRadius(state.camera, state.controls, sphere.radius)
     }
     onReady({ resetCamera: fitToModel, fitToModel })
   }, [onReady, geometry])

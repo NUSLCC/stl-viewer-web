@@ -235,6 +235,29 @@ export function centerGeometry(geometry: THREE.BufferGeometry): void {
   geometry.computeBoundingSphere()
 }
 
+/**
+ * Uniformly scale a centered geometry so its largest AABB extent equals
+ * `targetMaxExtent`. Keeps tiny/huge STLs at a comfortable display size.
+ * Returns the applied scale factor (1 if already sized / empty).
+ */
+export function normalizeForDisplay(
+  geometry: THREE.BufferGeometry,
+  targetMaxExtent = 2,
+): number {
+  geometry.computeBoundingBox()
+  const box = geometry.boundingBox
+  if (!box) return 1
+  const size = new THREE.Vector3()
+  box.getSize(size)
+  const maxExtent = Math.max(size.x, size.y, size.z)
+  if (!Number.isFinite(maxExtent) || maxExtent < 1e-12) return 1
+  const scale = targetMaxExtent / maxExtent
+  geometry.scale(scale, scale, scale)
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return scale
+}
+
 export function geometryStats(geometry: THREE.BufferGeometry): {
   triangleCount: number
   vertexCount: number
@@ -269,7 +292,9 @@ export function parseStlBuffer(
 
   centerGeometry(geometry)
   const { triangleCount, vertexCount } = geometryStats(geometry)
+  // Capture real-world bounds before display normalization
   const bounds = computeBounds(geometry)
+  normalizeForDisplay(geometry)
 
   const metadata: ModelMetadata = {
     name,
